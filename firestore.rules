@@ -52,7 +52,7 @@ service cloud.firestore {
     }
     match /studentAuth/{userId} {
       allow read, delete: if false;
-      allow update: request.resource.data.keys().hasOnly(['nameKey', 'codeHash', 'createdAt'])
+      allow update: if request.resource.data.keys().hasOnly(['nameKey', 'codeHash', 'createdAt'])
         && resource.data.nameKey == userId
         && request.resource.data.nameKey == userId
         && request.resource.data.codeHash == resource.data.codeHash
