@@ -91,7 +91,8 @@ service cloud.firestore {
       allow write: if true;
     }
     match /registrationCodes/{codeHash} {
-      allow get: if resource.data.consumedAt == null;
+      allow get: if resource.data.consumedAt == null
+        || exists(/databases/$(database)/documents/users/$(resource.data.nameKey));
       allow list, create, delete: if false;
       allow update: if resource.data.consumedAt == null
         && request.resource.data.keys().hasOnly(['nameKey', 'createdAt', 'consumedAt'])

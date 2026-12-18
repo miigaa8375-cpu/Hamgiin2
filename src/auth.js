@@ -29,9 +29,7 @@ export async function registerUser(rawCode) {
     await runTransaction(db, async transaction => {
       const codeRef = doc(db, 'registrationCodes', codeHash);
       const codeSnapshot = await transaction.get(codeRef);
-      if (!codeSnapshot.exists() || codeSnapshot.data().consumedAt != null) {
-        throw Error('Код буруу эсвэл өмнө ашиглагдсан байна.');
-      }
+      if (!codeSnapshot.exists()) throw Error('Код буруу байна.');
 
       const nameKey = codeSnapshot.data().nameKey;
       const name = CANDIDATES.find(candidate => normalizeName(candidate) === nameKey);
@@ -40,6 +38,11 @@ export async function registerUser(rawCode) {
       const userRef = doc(db, 'users', nameKey);
       const authRef = doc(db, 'studentAuth', nameKey);
       const userSnapshot = await transaction.get(userRef);
+      if (codeSnapshot.data().consumedAt != null) {
+        if (!userSnapshot.exists()) throw Error('Энэ кодын бүртгэл олдсонгүй.');
+        registeredName = name;
+        return;
+      }
       if (userSnapshot.exists()) throw Error('Энэ сурагчийн бүртгэл үүссэн байна.');
 
       const createdAt = Date.now();
@@ -63,3 +66,4 @@ export function currentUser() {
 }
 
 export function logout() { localStorage.removeItem('ca-user'); }
+
