@@ -18,13 +18,8 @@ async function hashCode(code) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-async function hashCode(code) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-}
-
 export async function registerUser(rawCode) {
-  const code = String(rawCode || '').trim().replace(/\\s/g, '').toUpperCase();
+  const code = String(rawCode || '').trim().replace(/\s/g, '').toUpperCase();
   if (!/^[A-F0-9]{10}$/.test(code)) throw Error('10 оронтой кодоо зөв оруулна уу.');
   if (!useFirebase) throw Error('Firebase тохиргоо олдсонгүй.');
 
