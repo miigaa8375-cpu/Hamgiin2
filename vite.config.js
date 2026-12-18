@@ -1,1 +1,4 @@
-﻿export default { base: './' };
+export default {
+  base: './',
+  build: { outDir: 'docs' },
+};
