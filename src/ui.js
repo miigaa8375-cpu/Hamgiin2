@@ -1,6 +1,6 @@
 import { CANDIDATES,CATEGORIES,ADMIN_CODE } from './config.js';
 import { registerUser,currentUser,matchName,normalizeName } from './auth.js';
-import { loadVotes,loadUsers,adminAction,appSettings } from './votes.js';
+import { loadVotes,loadUsers,loadSubmissions,saveSubmission,getSubmission,adminAction,appSettings } from './votes.js';
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selectedCategory=null,selectedNominee=null,view='register';
 let lockedScrollY=0;
@@ -10,10 +10,16 @@ function alertBox(msg,ok=false){const el=$('#message');el.textContent=msg;el.cla
 function suggest(input,list){const value=input.value.trim();list.innerHTML=value?CANDIDATES.filter(n=>n.toLocaleLowerCase('mn').includes(value.toLocaleLowerCase('mn'))).slice(0,6).map(n=>`<button type="button" class="suggestion">${esc(n)}</button>`).join(''):'';list.querySelectorAll('button').forEach(b=>b.onclick=()=>{input.value=b.textContent;list.innerHTML=''})}
 function authView(){document.body.classList.add('auth-mode');$('#auth').classList.remove('hidden');$('#app').classList.add('hidden');$('#auth-code').value='';$('#message').className='message';switchAuth()}
 function switchAuth(){view='register';$('#auth-submit').textContent='Үргэлжлүүлэх'}
-function renderApp(){document.body.classList.remove('auth-mode');$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');const user=currentUser();$('#user-chip').innerHTML=`<span class="online-dot"></span>${esc(user.name)}`;drawCategories();drawResults();}
+function assignmentStorageKey(){const user=currentUser();return `ca-awards-v1:${user?normalizeName(user.name):'guest'}`}
+function submittedStorageKey(){const user=currentUser();return `ca-awards-submitted:${user?normalizeName(user.name):'guest'}`}
+async function syncSubmission(){const user=currentUser();if(!user)return;const key=assignmentStorageKey(),submittedKey=submittedStorageKey();let saved=localStorage.getItem(key);if(!saved&&localStorage.getItem('ca-awards-v1')){saved=localStorage.getItem('ca-awards-v1');localStorage.setItem(key,saved);localStorage.removeItem('ca-awards-v1')}
+  const submission=await getSubmission(user.name);if(submission){localStorage.setItem(key,JSON.stringify(submission.assignments||{}));localStorage.setItem(submittedKey,'true');return}
+  const assignments=loadAssignments();if(localStorage.getItem(submittedKey)==='true'||localStorage.getItem('ca-awards-submitted')==='true')if(Object.keys(assignments).length===CANDIDATES.length){await saveSubmission(user.name,assignments);localStorage.setItem(submittedKey,'true');localStorage.removeItem('ca-awards-submitted')}
+}
+async function renderApp(){document.body.classList.remove('auth-mode');$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');const user=currentUser();$('#user-chip').innerHTML=`<span class="online-dot"></span>${esc(user.name)}`;try{await syncSubmission()}catch(error){console.error('Submission sync failed',error);alertBox('Өмнөх сонголтыг серверээс уншиж чадсангүй. Интернэтээ шалгаад дахин ачаална уу.')}drawCategories();await drawResults();}
 async function updateProgress(){const count=Object.keys(loadAssignments()).length;$('#progress-count').textContent=`${count} / ${CANDIDATES.length}`;$('#progress-fill').style.width=`${count/CANDIDATES.length*100}%`}
-function loadAssignments(){try{const saved=JSON.parse(localStorage.getItem('ca-awards-v1')||'{}'),result={},used=new Set();for(const name of CANDIDATES){const id=saved[name];if(CATEGORIES.some(category=>category.id===id)&&!used.has(id)){result[name]=id;used.add(id)}}return result}catch{return {}}}
-function saveAssignments(assignments){localStorage.setItem('ca-awards-v1',JSON.stringify(assignments))}
+function loadAssignments(){try{const saved=JSON.parse(localStorage.getItem(assignmentStorageKey())||localStorage.getItem('ca-awards-v1')||'{}'),result={},used=new Set();for(const name of CANDIDATES){const id=saved[name];if(CATEGORIES.some(category=>category.id===id)&&!used.has(id)){result[name]=id;used.add(id)}}return result}catch{return {}}}
+function saveAssignments(assignments){localStorage.setItem(assignmentStorageKey(),JSON.stringify(assignments))}
 function drawCategories(){
   const assignments=loadAssignments(),count=Object.keys(assignments).length,el=$('#categories'),assignedEl=$('#assigned-people'),assignedSection=$('#assigned-people-section'),actions=$('#roster-actions');
   const personCard=(name,i)=>{const category=CATEGORIES.find(item=>item.id===assignments[name]);return `<button class="category-card person-card${category?' selected':''}" data-person="${esc(name)}" style="--i:${i}"><img class="person-photo" src="/iot-logo.jpg" alt="" aria-hidden="true"><span class="category-num">${String(i+1).padStart(2,'0')}</span><strong>${esc(name)}</strong><span class="category-status">${category?esc(category.name):'Ангилал сонгох ›'}</span></button>`};
@@ -21,9 +27,9 @@ function drawCategories(){
   assignedEl.innerHTML=CANDIDATES.filter(name=>assignments[name]).map((name)=>personCard(name,CANDIDATES.indexOf(name))).join('');
   assignedSection.classList.toggle('hidden',count===0);
   document.querySelectorAll('#categories [data-person],#assigned-people [data-person]').forEach(button=>button.onclick=()=>openCategory(button.dataset.person));
-  const submitted=localStorage.getItem('ca-awards-submitted')==='true';
+  const submitted=localStorage.getItem(submittedStorageKey())==='true';
   actions.innerHTML=submitted?`<div class="roster-toolbar"><b>Бүх сонголт хадгалагдлаа</b></div>`:`<div class="roster-toolbar"><b>${count} / ${CANDIDATES.length} хүний ангилал сонгосон</b><div>${count<CANDIDATES.length?'<span>Сурагч бүрт ангилал сонгоно уу</span>':''}<button id="submit-awards" class="button primary" type="button" ${count===CANDIDATES.length?'':'disabled'}>Илгээх</button></div></div>`;
-  if(!submitted)actions.querySelector('#submit-awards').onclick=()=>{if(Object.keys(loadAssignments()).length!==CANDIDATES.length)return;saveAssignments(assignments);localStorage.setItem('ca-awards-submitted','true');drawCategories();};
+  if(!submitted)actions.querySelector('#submit-awards').onclick=async event=>{if(Object.keys(loadAssignments()).length!==CANDIDATES.length)return;const button=event.currentTarget;button.disabled=true;button.textContent='Хадгалж байна…';try{await saveSubmission(currentUser().name,assignments);localStorage.setItem(submittedStorageKey(),'true');drawCategories();alertBox('Сонголтууд серверт хадгалагдлаа.',true);await drawResults()}catch(error){button.disabled=false;button.textContent='Илгээх';alertBox(error.message||'Серверт хадгалах үед алдаа гарлаа.')}};
   updateProgress();
 }
 function downloadAwards(){
@@ -36,7 +42,7 @@ function downloadAwards(){
   const link=document.createElement('a');link.href=url;link.download='angiin-angilal.csv';link.click();URL.revokeObjectURL(url);
 }
 async function openCategory(personName){
-  if(localStorage.getItem('ca-awards-submitted')==='true'){alertBox('Бүх сонголтыг илгээж хадгалсан байна.');return}
+  if(localStorage.getItem(submittedStorageKey())==='true'){alertBox('Бүх сонголтыг илгээж хадгалсан байна.');return}
   const settings=await appSettings();
   if(settings.votesClosed){alertBox('Санал хураалт хаагдсан байна.');return}
   const assignments=loadAssignments(),current=assignments[personName]||null,used=new Set(Object.entries(assignments).filter(([name])=>name!==personName).map(([,id])=>id));
@@ -57,22 +63,26 @@ function closeModal(){$('#vote-modal').classList.add('hidden');unlockPage()}
 function confetti(){const box=$('#confetti');box.innerHTML=Array.from({length:46},(_,i)=>`<i style="left:${Math.random()*100}%;--delay:${Math.random()*0.65}s;--h:${35+Math.random()*35}deg">✦</i>`).join('');setTimeout(()=>box.innerHTML='',1800)}
 function countsFor(votes,id){const map={};votes.filter(v=>v.categoryId===id).forEach(v=>map[v.nominee]=(map[v.nominee]||0)+1);return Object.entries(map).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'mn'))}
 async function drawResults(){
-  const settings=await appSettings(),assignments=loadAssignments();
-  if(settings.resultsHidden){$('#results').innerHTML='<p class="muted center">Үр дүн түр нуугдсан байна.</p>';$('#winners').innerHTML='';return}
-  const byCategory=new Map(Object.entries(assignments).map(([name,id])=>[id,name]));
-  $('#results').innerHTML=CATEGORIES.map((category,index)=>{const name=byCategory.get(category.id);return `<article class="result-card" style="--i:${index}"><div class="result-head"><span class="eyebrow">${esc(category.name)}</span><span>${name?'Оноосон':'Оноогоогүй'}</span></div><div class="assignment-result">${name?`<strong>${esc(name)}</strong>`:'<span class="muted">Хүн сонгоогүй</span>'}</div></article>`}).join('');
-  const winners=CATEGORIES.map(category=>({category,name:byCategory.get(category.id)})).filter(item=>item.name);
-  $('#winners').innerHTML=winners.length?winners.map((item,index)=>`<article class="winner-card" style="--i:${index}"><span>✦ ${esc(item.category.name)}</span><strong>${esc(item.name)}</strong><small>Сонгогдсон</small></article>`).join(''):'<p class="muted">Сонголтууд энд харагдана.</p>';
+  const [settings,submissions]=await Promise.all([appSettings(),loadSubmissions()]);
+  if(settings.resultsHidden){$('#results').innerHTML='<p class="muted center">?? ??? ??? ???????? ?????.</p>';$('#winners').innerHTML='';return}
+  const counts=new Map();
+  for(const submission of submissions){for(const [name,id] of Object.entries(submission.assignments||{})){const key=id+'\u0000'+name;counts.set(key,(counts.get(key)||0)+1)}}
+  const results=CATEGORIES.map((category,index)=>{const choices=CANDIDATES.map(name=>({name,count:counts.get(category.id+'\u0000'+name)||0})).filter(item=>item.count).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'mn'));return {category,index,choices,winner:choices[0]}});
+  $('#results').innerHTML=results.map(({category,index,choices,winner})=>'<article class="result-card" style="--i:'+index+'"><div class="result-head"><span class="eyebrow">'+esc(category.name)+'</span><span>'+(winner?winner.count+' ?????':'???????? ????????')+'</span></div><div class="assignment-result">'+(choices.map(choice=>'<p><strong>'+esc(choice.name)+'</strong> <span class="muted">'+choice.count+'</span></p>').join('')||'<span class="muted">??????? ???????</span>')+'</div></article>').join('');
+  const elected=results.filter(item=>item.winner);
+  $('#winners').innerHTML=elected.length?elected.map(({category,winner})=>'<article class="winner-card"><span>? '+esc(category.name)+'</span><strong>'+esc(winner.name)+'</strong><small>'+winner.count+' ?????</small></article>').join(''):'<p class="muted">???????? ?????????? ??? ?????????.</p>';
 }
 
 async function adminPanel(){
   const code=prompt('Админы кодоо оруулна уу');
   if(code!==ADMIN_CODE){alertBox('Админы код буруу байна.');return}
-  const [users,votes]=await Promise.all([loadUsers(),loadVotes()]);
+  const [users,votes,submissions]=await Promise.all([loadUsers(),loadVotes(),loadSubmissions()]);
   const registered=users.map(u=>u.name),voters=new Set(votes.map(v=>v.voterKey));
   const dialog=document.createElement('div');
   dialog.className='admin-panel';
   dialog.innerHTML=`<div class="admin-box"><button class="modal-close">×</button><span class="eyebrow">УДИРДЛАГА</span><h2>Админ самбар</h2><div class="admin-stats"><span>Бүртгэлтэй<strong>${users.length} / 26</strong></span><span>Санал өгсөн<strong>${voters.size}</strong></span><span>Санал өгөөгүй<strong>${Math.max(0,users.length-voters.size)}</strong></span></div><div class="admin-list"><b>Бүртгэлтэй хүмүүс</b><p>${registered.map(esc).join(' · ')||'Одоогоор бүртгэлгүй'}</p><b>Санал өгсөн</b><p>${users.filter(u=>voters.has(u.name.toLocaleLowerCase('mn').replace(/[\s-]/g,''))).map(u=>esc(u.name)).join(' · ')||'Одоогоор санал алга'}</p></div><div class="admin-actions"><button data-action="hideResults">Үр дүн нуух</button><button data-action="openResults">Үр дүн нээх</button><button data-action="closeVotes">Санал хаах</button><button data-action="openVotes">Санал нээх</button><button data-action="resetVotes" class="danger">Бүх саналыг reset</button></div></div>`;
+  const submissionList=submissions.map(item=>'<details><summary>'+esc(item.voterName||item.voterKey)+'</summary><p>'+Object.entries(item.assignments||{}).map(([name,id])=>esc(name)+' ? '+esc(CATEGORIES.find(category=>category.id===id)?.name||id)).join('<br>')+'</p></details>').join('')||'<p>???????? ??????? ???????? ????.</p>';
+  dialog.querySelector('.admin-list').insertAdjacentHTML('beforeend','<b>?????? ?????? ???????? ???????</b>'+submissionList);
   document.body.append(dialog);
   dialog.querySelector('.modal-close').onclick=()=>dialog.remove();
   dialog.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const act=b.dataset.action;if(act==='resetVotes'&&!confirm('Бүх санал устгах уу?'))return;await adminAction(act);dialog.remove();await drawResults();alertBox('Тохиргоо хадгалагдлаа.',true)});
@@ -87,4 +97,5 @@ export function initUI(){
   $('#confirm-yes').onclick=async()=>{try{const assignments=loadAssignments(),duplicate=Object.entries(assignments).find(([name,id])=>name!==selectedNominee&&id===selectedCategory);if(duplicate)throw Error('Энэ ангиллыг өөр хүнд аль хэдийн оноосон байна.');assignments[selectedNominee]=selectedCategory;saveAssignments(assignments);$('#confirm-modal').classList.add('hidden');unlockPage();confetti();alertBox('Ангилал хадгалагдлаа.',true);drawCategories();await drawResults()}catch(e){alertBox(e.message)}};
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);const adminButton=$('#admin-open');if(adminButton)adminButton.onclick=adminPanel;document.querySelectorAll('[data-scroll]').forEach(b=>b.onclick=()=>document.querySelector(b.dataset.scroll).scrollIntoView({behavior:'smooth'}));if(currentUser())renderApp();else authView();
 }
+
 

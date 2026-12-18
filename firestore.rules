@@ -76,6 +76,16 @@ service cloud.firestore {
         && registered(request.resource.data.voterKey);
       allow update, delete: if false;
     }
+    match /submissions/{studentKey} {
+      allow read: if true;
+      allow create: if registered(studentKey)
+        && request.resource.data.keys().hasOnly(['voterKey', 'voterName', 'assignments', 'submittedAt'])
+        && request.resource.data.voterKey == studentKey
+        && request.resource.data.voterName is string
+        && request.resource.data.assignments is map
+        && request.resource.data.submittedAt is number;
+      allow update, delete: if false;
+    }
     match /settings/{settingId} {
       allow read: if true;
       allow write: if true;
