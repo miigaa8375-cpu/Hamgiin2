@@ -51,7 +51,14 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /studentAuth/{userId} {
-      allow read, update, delete: if false;
+      allow read, delete: if false;
+      allow update: request.resource.data.keys().hasOnly(['nameKey', 'codeHash', 'createdAt'])
+        && resource.data.nameKey == userId
+        && request.resource.data.nameKey == userId
+        && request.resource.data.codeHash == resource.data.codeHash
+        && request.resource.data.createdAt is number
+        && get(/databases/$(database)/documents/registrationCodes/$(resource.data.codeHash)).data.nameKey == userId
+        && get(/databases/$(database)/documents/registrationCodes/$(resource.data.codeHash)).data.consumedAt is number;
       allow create: if userId in [
           'амарбаясгалан','батамгалан','батзориг','гончигсумлаа','даваажав',
           'дашдондов','доржнямбуу','заяан','золбаяр','мөнхэрдэнэ','мөнхсэлэнгэ',
@@ -91,8 +98,7 @@ service cloud.firestore {
       allow write: if true;
     }
     match /registrationCodes/{codeHash} {
-      allow get: if resource.data.consumedAt == null
-        || exists(/databases/$(database)/documents/users/$(resource.data.nameKey));
+      allow get: if resource.data.consumedAt == null || resource.data.consumedAt is number;
       allow list, create, delete: if false;
       allow update: if resource.data.consumedAt == null
         && request.resource.data.keys().hasOnly(['nameKey', 'createdAt', 'consumedAt'])
