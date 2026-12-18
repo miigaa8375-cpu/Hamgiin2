@@ -12,9 +12,11 @@ function authView(){document.body.classList.add('auth-mode');$('#auth').classLis
 function switchAuth(){view='register';$('#auth-submit').textContent='Үргэлжлүүлэх'}
 function assignmentStorageKey(){const user=currentUser();return `ca-awards-v1:${user?normalizeName(user.name):'guest'}`}
 function submittedStorageKey(){const user=currentUser();return `ca-awards-submitted:${user?normalizeName(user.name):'guest'}`}
-async function syncSubmission(){const user=currentUser();if(!user)return;const key=assignmentStorageKey(),submittedKey=submittedStorageKey();let saved=localStorage.getItem(key);if(!saved&&localStorage.getItem('ca-awards-v1')){saved=localStorage.getItem('ca-awards-v1');localStorage.setItem(key,saved);localStorage.removeItem('ca-awards-v1')}
+async function syncSubmission(){const user=currentUser();if(!user)return;const key=assignmentStorageKey(),submittedKey=submittedStorageKey();
   const submission=await getSubmission(user.name);if(submission){localStorage.setItem(key,JSON.stringify(submission.assignments||{}));localStorage.setItem(submittedKey,'true');return}
-  const assignments=loadAssignments();if(localStorage.getItem(submittedKey)==='true'||localStorage.getItem('ca-awards-submitted')==='true')if(Object.keys(assignments).length===CANDIDATES.length){await saveSubmission(user.name,assignments);localStorage.setItem(submittedKey,'true');localStorage.removeItem('ca-awards-submitted')}
+  const wasSubmitted=localStorage.getItem(submittedKey)==='true'||localStorage.getItem('ca-awards-submitted')==='true';
+  if(wasSubmitted){localStorage.removeItem(key);localStorage.removeItem(submittedKey);localStorage.removeItem('ca-awards-v1');localStorage.removeItem('ca-awards-submitted');return}
+  if(!localStorage.getItem(key)&&localStorage.getItem('ca-awards-v1')){localStorage.setItem(key,localStorage.getItem('ca-awards-v1'));localStorage.removeItem('ca-awards-v1')}
 }
 async function renderApp(){document.body.classList.remove('auth-mode');$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');const user=currentUser();$('#user-chip').innerHTML=`<span class="online-dot"></span>${esc(user.name)}`;try{await syncSubmission()}catch(error){console.error('Submission sync failed',error);alertBox('Өмнөх сонголтыг серверээс уншиж чадсангүй. Интернэтээ шалгаад дахин ачаална уу.')}drawCategories();await drawResults();}
 async function updateProgress(){const count=Object.keys(loadAssignments()).length;$('#progress-count').textContent=`${count} / ${CANDIDATES.length}`;$('#progress-fill').style.width=`${count/CANDIDATES.length*100}%`}
