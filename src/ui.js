@@ -1,5 +1,5 @@
 import { CANDIDATES,CATEGORIES,ADMIN_CODE } from './config.js';
-import { registerUser,currentUser,matchName,normalizeName } from './auth.js';
+import { registerUser,currentUser,matchName,normalizeName,logout } from './auth.js';
 import { loadVotes,loadUsers,loadSubmissions,saveSubmission,getSubmission,adminAction,appSettings } from './votes.js';
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selectedCategory=null,selectedNominee=null,view='register';
@@ -18,7 +18,7 @@ async function syncSubmission(){const user=currentUser();if(!user)return;const k
   if(wasSubmitted){localStorage.removeItem(key);localStorage.removeItem(submittedKey);localStorage.removeItem('ca-awards-v1');localStorage.removeItem('ca-awards-submitted');return}
   if(!localStorage.getItem(key)&&localStorage.getItem('ca-awards-v1')){localStorage.setItem(key,localStorage.getItem('ca-awards-v1'));localStorage.removeItem('ca-awards-v1')}
 }
-async function renderApp(){document.body.classList.remove('auth-mode');$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');const user=currentUser();$('#user-chip').innerHTML=`<span class="online-dot"></span>${esc(user.name)}`;try{await syncSubmission()}catch(error){console.error('Submission sync failed',error);alertBox('Өмнөх сонголтыг серверээс уншиж чадсангүй. Интернэтээ шалгаад дахин ачаална уу.')}drawCategories();await drawResults();}
+async function renderApp(){document.body.classList.remove('auth-mode');$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');const user=currentUser();$('#user-chip').innerHTML=`<span class="online-dot"></span>${esc(user.name)}`;const logoutButton=document.createElement('button');logoutButton.className='logout-btn';logoutButton.type='button';logoutButton.textContent='\u0413\u0430\u0440\u0430\u0445';logoutButton.onclick=()=>{logout();authView()};$('#user-chip').append(logoutButton);try{await syncSubmission()}catch(error){console.error('Submission sync failed',error);alertBox('Өмнөх сонголтыг серверээс уншиж чадсангүй. Интернэтээ шалгаад дахин ачаална уу.')}drawCategories();await drawResults();}
 async function updateProgress(){const count=Object.keys(loadAssignments()).length;$('#progress-count').textContent=`${count} / ${CANDIDATES.length}`;$('#progress-fill').style.width=`${count/CANDIDATES.length*100}%`}
 function loadAssignments(){try{const saved=JSON.parse(localStorage.getItem(assignmentStorageKey())||localStorage.getItem('ca-awards-v1')||'{}'),result={},used=new Set();for(const name of CANDIDATES){const id=saved[name];if(CATEGORIES.some(category=>category.id===id)&&!used.has(id)){result[name]=id;used.add(id)}}return result}catch{return {}}}
 function saveAssignments(assignments){localStorage.setItem(assignmentStorageKey(),JSON.stringify(assignments))}
