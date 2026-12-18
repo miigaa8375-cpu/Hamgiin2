@@ -1,32 +1,90 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function registered(voter) {
-      return exists(/databases/$(database)/documents/users/$(voter));
+    function roster() {
+      return {
+        'амарбаясгалан': 'Амарбаясгалан',
+        'батамгалан': 'Бат-Амгалан',
+        'батзориг': 'Батзориг',
+        'гончигсумлаа': 'Гончигсумлаа',
+        'даваажав': 'Даваажав',
+        'дашдондов': 'Дашдондов',
+        'доржнямбуу': 'Доржнямбуу',
+        'заяан': 'Заяан',
+        'золбаяр': 'Золбаяр',
+        'мөнхэрдэнэ': 'Мөнх-Эрдэнэ',
+        'мөнхсэлэнгэ': 'Мөнхсэлэнгэ',
+        'мягмаржав': 'Мягмаржав',
+        'марлаа': 'Марлаа',
+        'номинсондор': 'Номинсондор',
+        'номындалай': 'Номындалай',
+        'нямхүү': 'Нямхүү',
+        'оргилболд': 'Оргилболд',
+        'отгонжаргал': 'Отгонжаргал',
+        'саядулам': 'Саядулам',
+        'сумьяабазар': 'Сумьяабазар',
+        'танхил': 'Танхил',
+        'төгөлдөр': 'Төгөлдөр',
+        'түвшинтөр': 'Түвшинтөр',
+        'уламбадрах': 'Уламбадрах',
+        'шинэбаяр': 'Шинэбаяр',
+        'эгшиглэн': 'Эгшиглэн'
+      };
+    }
+    function authRecord(uid) {
+      return getAfter(/databases/$(database)/documents/studentAuth/$(uid));
     }
     match /users/{userId} {
       allow read: if true;
-      allow create: if false;
-      allow update: if request.resource.data.name == resource.data.name
-        && request.resource.data.selfie is string
-        && request.resource.data.fact is string;
-      allow delete: if false;
+      allow create: if request.auth != null
+        && userId in roster().keys()
+        && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+        && request.resource.data.name == roster()[userId]
+        && request.resource.data.createdAt is number
+        && authRecord(request.auth.uid).data.nameKey == userId
+        && authRecord(request.auth.uid).data.codeHash is string;
+      allow update, delete: if false;
+    }
+    match /studentAuth/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, update, delete: if false;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nameKey', 'codeHash', 'createdAt'])
+        && request.resource.data.nameKey in roster().keys()
+        && request.resource.data.codeHash is string
+        && request.resource.data.createdAt is number
+        && getAfter(/databases/$(database)/documents/registrationCodes/$(request.resource.data.codeHash)).data.nameKey == request.resource.data.nameKey
+        && getAfter(/databases/$(database)/documents/registrationCodes/$(request.resource.data.codeHash)).data.consumedBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/registrationCodes/$(request.resource.data.codeHash)).data.consumedAt is number;
     }
     match /votes/{voteId} {
       allow read: if true;
-      allow create: if request.resource.data.voterKey is string
+      allow create: if request.auth != null
+        && request.resource.data.voterKey is string
         && request.resource.data.categoryId is string
         && request.resource.data.nominee is string
         && voteId == request.resource.data.voterKey + '_' + request.resource.data.categoryId
-        && registered(request.resource.data.voterKey);
+        && authRecord(request.auth.uid).data.nameKey == request.resource.data.voterKey;
       allow update, delete: if false;
     }
     match /settings/{settingId} {
       allow read: if true;
       allow write: if true;
     }
-    match /registrationCodes/{codeId} {
-      allow read, write: if false;
+    match /registrationCodes/{codeHash} {
+      allow get: if request.auth != null && resource.data.consumedAt == null;
+      allow list, create, delete: if false;
+      allow update: if request.auth != null
+        && resource.data.consumedAt == null
+        && request.resource.data.keys().hasOnly(['nameKey', 'createdAt', 'consumedAt', 'consumedBy'])
+        && request.resource.data.nameKey == resource.data.nameKey
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.consumedBy == request.auth.uid
+        && request.resource.data.consumedAt is number
+        && authRecord(request.auth.uid).data.nameKey == resource.data.nameKey
+        && authRecord(request.auth.uid).data.codeHash == codeHash
+        && getAfter(/databases/$(database)/documents/users/$(resource.data.nameKey)).data.name == roster()[resource.data.nameKey];
     }
   }
 }
