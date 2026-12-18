@@ -34,4 +34,10 @@ export const CATEGORIES = [
 export const VOTE_MODE = 'perCategory';
 export const ALLOW_SELF_VOTE = false;
 export const ADMIN_CODE = 'CHANGE-ME-2026';
-export const firebaseConfig = { apiKey: import.meta.env.VITE_FIREBASE_API_KEY, authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN, projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID, appId: import.meta.env.VITE_FIREBASE_APP_ID };
+// Firebase Web config is public client config; fall back for branch-based Pages builds.
+export const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAR50NDnLIvIgan6-oigPLqQHkgYkFMR08',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'hamgiin-770e8.firebaseapp.com',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'hamgiin-770e8',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:480705733877:web:f3643c302fcb460f7ed1bc',
+};
