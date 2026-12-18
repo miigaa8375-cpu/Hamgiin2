@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="./iot-logo.jpg" />
     <meta property="og:image" content="./iot-logo.jpg" />
     <title>Шилдгүүдийн сонгон шалгаруулалт</title>
-    <script type="module" crossorigin src="./assets/index-HamFirebase.js"></script>
+    <script type="module" crossorigin src="./assets/index-un72G_wn.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-C9DHF4Fn.css">
   </head>
   <body>
@@ -18,16 +18,10 @@
     <section id="auth" class="auth-shell">
       <div class="auth-card glass">
         <div class="auth-brand"><img class="brand-logo" src="./iot-logo.jpg" alt=""/><span>Хамгийн Хамгийн</span></div>
-        <div class="autocomplete"><input id="auth-name" autocomplete="off" aria-label="Нэр" placeholder="Нэрээ бичнэ үү"/><div id="auth-suggestions" class="suggestions"></div></div>
-        <input id="auth-code" inputmode="text" autocomplete="one-time-code" maxlength="12" aria-label="Нэг удаагийн код" placeholder="Нэг удаагийн кодоо оруулна уу" />
-        <div id="profile-fields" class="profile-fields">
-          <label class="selfie-picker" for="selfie-file"><img id="selfie-preview" class="selfie-preview hidden" alt="Сонгосон зураг"><span id="selfie-placeholder" class="selfie-placeholder">＋</span><span><b>Зураг сонгох</b></span></label>
-          <input id="selfie-file" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Зураг оруулах">
-          <textarea id="auth-fact" maxlength="160" rows="3" aria-label="Өөрийн тухай факт" placeholder="Өөрийн тухай нэг факт бичнэ үү"></textarea>
-          <span id="fact-count" class="visually-hidden">0 / 160</span>
-        </div>
+        <p class="auth-hint">Нэг удаагийн кодоо оруулж нэвтэрнэ үү.</p>
+        <input id="auth-code" inputmode="text" autocomplete="one-time-code" maxlength="10" aria-label="Нэг удаагийн код" placeholder="Кодоо оруулна уу" />
         <div id="message" class="message" role="alert"></div>
-        <button id="auth-submit" class="button primary wide">Үргэлжлүүлэх</button>
+        <button id="auth-submit" class="button primary wide">Кодоор нэвтрэх</button>
       </div>
     </section>
     <div id="app" class="hidden">
@@ -44,3 +38,4 @@
     <div id="welcome" class="welcome-toast hidden"></div><div id="confetti" class="confetti"></div><div id="app-loading" class="loading-screen"><div class="loading-emblem"><span class="loader-star">✦</span><span class="loader-orbit"></span></div><span class="loading-caption">ТАЙЗНЫ ГЭРЭЛ АСАЖ БАЙНА</span><span class="loading-percent" data-load-number>0%</span><span class="loading-rule"><i></i></span></div>
   </body>
 </html>
+
