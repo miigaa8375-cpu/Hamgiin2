@@ -51,7 +51,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /studentAuth/{userId} {
-      allow read, list, update, delete: if false;
+      allow read, update, delete: if false;
       allow create: if userId in [
           'амарбаясгалан','батамгалан','батзориг','гончигсумлаа','даваажав',
           'дашдондов','доржнямбуу','заяан','золбаяр','мөнхэрдэнэ','мөнхсэлэнгэ',
