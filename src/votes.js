@@ -1,8 +1,11 @@
 import { initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
 import { getFirestore,collection,doc,getDoc,getDocs,setDoc,deleteDoc,writeBatch } from 'firebase/firestore';
 import { firebaseConfig, VOTE_MODE, ALLOW_SELF_VOTE } from './config.js';
 export const useFirebase=!!(firebaseConfig.apiKey&&firebaseConfig.projectId&&firebaseConfig.appId);
-export const db=useFirebase?getFirestore(initializeApp(firebaseConfig)):null;
+export const app=useFirebase?initializeApp(firebaseConfig):null;
+export const db=app?getFirestore(app):null;
+export const auth=app?getAuth(app):null;
 export { collection,getDoc, getDocs,doc,setDoc };
 const votesCol=()=>collection(db,'votes');
 const voteKey=(v,c)=>`${v}_${c}`;
