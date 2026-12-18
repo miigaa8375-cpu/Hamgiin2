@@ -39,7 +39,12 @@ export async function registerUser(rawCode) {
       const authRef = doc(db, 'studentAuth', nameKey);
       const userSnapshot = await transaction.get(userRef);
       if (codeSnapshot.data().consumedAt != null) {
-        if (!userSnapshot.exists()) throw Error('Энэ кодын бүртгэл олдсонгүй.');
+        if (!userSnapshot.exists()) {
+          // Restore the registration records if they were manually removed.
+          const createdAt = Date.now();
+          transaction.set(authRef, { nameKey, codeHash, createdAt });
+          transaction.set(userRef, { name, createdAt });
+        }
         registeredName = name;
         return;
       }
